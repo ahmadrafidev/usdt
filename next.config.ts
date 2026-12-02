@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Dev server advertises this loopback alias as the network host.
+  allowedDevOrigins: ["127.0.2.2"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
