@@ -120,7 +120,7 @@ export function Explainer({ chapters }: ExplainerProps) {
             reduced={reduced}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           {chapters.map((chapter, index) => (
             <ChapterCopy
               key={chapter.id}

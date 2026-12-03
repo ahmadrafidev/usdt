@@ -41,11 +41,11 @@ export function ChapterCopy({ chapter, index, filter, onFilter, toy, onToy, ref 
           {chapter.title}
         </h1>
       ) : (
-        <h2 className="max-w-md font-[family-name:var(--font-hand)] text-5xl leading-none text-[var(--green)] sm:text-6xl">
+        <h2 className="max-w-md font-hand text-5xl leading-none text-(--green) sm:text-6xl">
           {chapter.title}
         </h2>
       )}
-      <div className="mt-6 max-w-md space-y-4 text-lg leading-8 text-[var(--ink)]">
+      <div className="mt-6 max-w-md min-w-0 space-y-4 text-lg leading-8 wrap-break-word text-(--ink)">
         {chapter.paragraphs.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
