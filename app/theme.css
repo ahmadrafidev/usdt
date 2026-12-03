@@ -79,3 +79,17 @@
 :root.dark .theme-toggle-moon {
   display: none;
 }
+
+[data-coin-hit],
+[data-coin-hit]:focus,
+[data-coin-hit]:focus-visible {
+  outline: none;
+}
+
+[data-coin-hit] .coin-focus-ring {
+  opacity: 0;
+}
+
+[data-coin-hit]:focus-visible .coin-focus-ring {
+  opacity: 1;
+}

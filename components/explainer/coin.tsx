@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { PieceFilter, SceneId, ToyState } from "@/lib/chapters";
+import { playCoinFlip } from "@/lib/coin-sound";
 import { billions, chainRemainder, circulation, poolShare, reservePool, reserves } from "@/lib/facts";
 
 type LayerId =
@@ -207,13 +208,64 @@ function Reed({ radius }: { radius: number }) {
   );
 }
 
-function CoinFace() {
+function CoinDisc() {
   return (
     <g>
       <circle r="138" fill={PAPER} stroke={INK} strokeWidth="3" />
       <Reed radius={132} />
       <circle r="116" fill="var(--coin-face)" stroke={INK} strokeWidth="2.5" />
       <circle r="116" fill="url(#hatch)" />
+    </g>
+  );
+}
+
+function CoinLegend({
+  topId,
+  bottomId,
+  top,
+  bottom,
+  topSpacing,
+  bottomSpacing,
+}: {
+  topId: string;
+  bottomId: string;
+  top: string;
+  bottom: string;
+  topSpacing: string;
+  bottomSpacing: string;
+}) {
+  return (
+    <g>
+      <path id={topId} d="M -84,-54 A 100,100 0 0,1 84,-54" fill="none" />
+      <path id={bottomId} d="M -84,54 A 100,100 0 0,0 84,54" fill="none" />
+      <text
+        fill={INK}
+        fontSize="13"
+        fontFamily="var(--font-geist-sans), sans-serif"
+        letterSpacing={topSpacing}
+      >
+        <textPath href={`#${topId}`} startOffset="50%" textAnchor="middle">
+          {top}
+        </textPath>
+      </text>
+      <text
+        fill={INK}
+        fontSize="13"
+        fontFamily="var(--font-geist-sans), sans-serif"
+        letterSpacing={bottomSpacing}
+      >
+        <textPath href={`#${bottomId}`} startOffset="50%" textAnchor="middle">
+          {bottom}
+        </textPath>
+      </text>
+    </g>
+  );
+}
+
+function CoinFace() {
+  return (
+    <g>
+      <CoinDisc />
       <path
         d="M -48 -46 H 48 V -24 H 16 V 54 H -16 V -24 H -48 Z"
         fill={PAPER}
@@ -221,37 +273,40 @@ function CoinFace() {
         strokeWidth="3.5"
         strokeLinejoin="round"
       />
-      <ellipse
-        cx="0"
-        cy="6"
-        rx="62"
-        ry="16"
-        fill="none"
-        stroke={INK}
-        strokeWidth="3"
+      <ellipse cx="0" cy="6" rx="62" ry="16" fill="none" stroke={INK} strokeWidth="3" />
+      <CoinLegend
+        topId="coin-arc-top"
+        bottomId="coin-arc-bottom"
+        top="USD₮ · ONE DOLLAR"
+        bottom="ONE TOKEN"
+        topSpacing="1.6"
+        bottomSpacing="2.4"
       />
-      <path id="coin-arc-top" d="M -84,-54 A 100,100 0 0,1 84,-54" fill="none" />
-      <path id="coin-arc-bottom" d="M -84,54 A 100,100 0 0,0 84,54" fill="none" />
-      <text
-        fill={INK}
-        fontSize="13"
-        fontFamily="var(--font-geist-sans), sans-serif"
-        letterSpacing="1.6"
-      >
-        <textPath href="#coin-arc-top" startOffset="50%" textAnchor="middle">
-          USD₮ · ONE DOLLAR
-        </textPath>
-      </text>
-      <text
-        fill={INK}
-        fontSize="13"
-        fontFamily="var(--font-geist-sans), sans-serif"
-        letterSpacing="2.4"
-      >
-        <textPath href="#coin-arc-bottom" startOffset="50%" textAnchor="middle">
-          ONE TOKEN
-        </textPath>
-      </text>
+    </g>
+  );
+}
+
+function CoinBack() {
+  return (
+    <g>
+      <CoinDisc />
+      <path
+        d="M -48 -46 H 48 V -24 H 16 V 54 H -16 V -24 H -48 Z"
+        fill={PAPER}
+        stroke={INK}
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <rect x="-42" y="-2" width="84" height="16" rx="2" fill={PAPER} stroke={INK} strokeWidth="3.5" />
+      <rect x="-42" y="22" width="84" height="16" rx="2" fill={PAPER} stroke={INK} strokeWidth="3.5" />
+      <CoinLegend
+        topId="coin-back-top"
+        bottomId="coin-back-bottom"
+        top="TETHER"
+        bottom="USDT"
+        topSpacing="3.2"
+        bottomSpacing="4"
+      />
     </g>
   );
 }
@@ -556,14 +611,61 @@ function InterestSplit() {
   );
 }
 
+type Spin = {
+  scale: number;
+  lift: number;
+  showBack: boolean;
+};
+
+const REST_SPIN: Spin = { scale: 1, lift: 0, showBack: false };
+
 export function Coin({ scene, previous, progress, filter, toy, reduced }: CoinProps) {
   const pose = applyFilter(blendScenes(scene, previous, reduced ? 1 : progress), filter);
+  const [spin, setSpin] = useState<Spin>(REST_SPIN);
+  const frame = useRef(0);
+  const canFlip = pose.coin.opacity > 0.2;
+
+  useEffect(() => () => clearTimeout(frame.current), []);
+
+  const flip = () => {
+    if (!canFlip) return;
+    clearTimeout(frame.current);
+    playCoinFlip();
+    if (reduced) {
+      setSpin((current) => ({ scale: 1, lift: 0, showBack: !current.showBack }));
+      return;
+    }
+
+    const start = performance.now();
+    const duration = 900;
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      const turn = Math.cos(t * Math.PI * 4);
+      setSpin({
+        scale: Math.max(Math.abs(turn), 0.04),
+        lift: Math.sin(t * Math.PI) * -34,
+        showBack: turn < 0,
+      });
+      if (t < 1) {
+        frame.current = window.setTimeout(tick, 16);
+        return;
+      }
+      setSpin(REST_SPIN);
+    };
+    frame.current = window.setTimeout(tick, 16);
+  };
+
+  const onFlipKeyDown = (event: KeyboardEvent<SVGGElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    flip();
+  };
 
   return (
     <svg
       viewBox="0 0 640 680"
       className="h-full w-full"
-      role="img"
+      role="group"
       aria-label="Illustrated breakdown of a USDT token"
     >
       <defs>
@@ -577,7 +679,27 @@ export function Coin({ scene, previous, progress, filter, toy, reduced }: CoinPr
       </defs>
 
       <Layer id="coin" pose={pose.coin}>
-        <CoinFace />
+        <g
+          data-coin-hit=""
+          role={canFlip ? "button" : undefined}
+          tabIndex={canFlip ? 0 : undefined}
+          aria-label={canFlip ? "Flip the USDT coin" : undefined}
+          style={{ cursor: canFlip ? "pointer" : undefined, pointerEvents: canFlip ? "auto" : "none" }}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={flip}
+          onKeyDown={onFlipKeyDown}
+        >
+          <g transform={`translate(0 ${spin.lift})`}>
+            <circle className="coin-focus-ring" r="150" fill="none" stroke={GREEN} strokeWidth="3" />
+            <ellipse rx="8" ry="132" fill="var(--hatch)" stroke={INK} strokeWidth="2" />
+            <g opacity={spin.showBack ? 0 : 1} transform={`scale(${spin.showBack ? 0 : spin.scale} 1)`}>
+              <CoinFace />
+            </g>
+            <g opacity={spin.showBack ? 1 : 0} transform={`scale(${spin.showBack ? spin.scale : 0} 1)`}>
+              <CoinBack />
+            </g>
+          </g>
+        </g>
       </Layer>
 
       <Layer id="ledger" pose={pose.ledger}>
@@ -714,6 +836,7 @@ function Layer({
     <g
       data-layer={id}
       opacity={pose.opacity}
+      pointerEvents="none"
       transform={`translate(${pose.x} ${pose.y}) scale(${pose.scale})`}
     >
       {children}
